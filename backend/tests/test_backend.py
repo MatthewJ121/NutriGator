@@ -82,6 +82,13 @@ def sample_goal(user_id=TEST_USER, **changes):
     return database.Goals(**data)
 
 
+def test_health_check(api_client):
+    client, _ = api_client
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
 def test_meal_logging_and_progress(api_client):
     client, sessions = api_client
     with sessions() as db:
