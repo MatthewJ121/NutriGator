@@ -271,11 +271,24 @@ def test_new_meal_api_validates_and_checks_ownership(api_client):
 
 def test_day_listing_is_sorted_and_handles_dst(api_client):
     client, _ = api_client
-    for when in ["2026-11-01T23:30:00-05:00", "2026-11-01T00:30:00-04:00", "2026-11-02T00:00:00-05:00"]:
-        assert client.post("/api/meals", json={"food_name": "Toast", "consumed_at": when}).status_code == 200
-    rows = client.get("/api/meals/2026-11-01?timezone_offset=240&timezone_end_offset=300").json()
-    assert len(rows) == 2
+    times = [
+        "2026-11-01T00:00:00-04:00",
+        "2026-11-01T23:30:00-05:00",
+        "2026-11-01T00:30:00-04:00",
+        "2026-11-02T00:00:00-05:00",
+        "2026-11-01T00:30:00-04:00",
+    ]
+    meal_ids = []
+    for when in times:
+        saved = client.post("/api/meals", json={"food_name": "Toast", "consumed_at": when})
+        assert saved.status_code == 200
+        meal_ids.append(saved.json()["meal_id"])
+    response = client.get("/api/meals/2026-11-01?timezone_offset=240&timezone_end_offset=300")
+    assert response.status_code == 200
+    rows = response.json()
+    assert [row["meal_id"] for row in rows] == [meal_ids[0], meal_ids[2], meal_ids[4], meal_ids[1]]
     assert rows[0]["consumed_at"] < rows[1]["consumed_at"]
+    assert rows[1]["consumed_at"] == rows[2]["consumed_at"]
 
 
 def test_delete_by_id_permissions_and_inactive_account(api_client):
@@ -337,6 +350,13 @@ def test_history_contract_empty_invalid_inactive_and_progress(api_client):
         empty = client.get(f"{prefix}/2026-11-01")
         assert empty.status_code == 204 and empty.content == b""
         assert empty.headers["x-detail"] == "No data on 2026-11-01"
+    for params in (
+        {"timezone_offset": -841},
+        {"timezone_offset": 841},
+        {"timezone_end_offset": -841},
+        {"timezone_end_offset": 841},
+    ):
+        assert client.get("/api/meals/2026-11-01", params=params).status_code == 422
     with sessions() as db:
         db.add(sample_goal(effective_date=datetime(2026, 10, 1).date(), calories=200))
         db.add(sample_goal(effective_date=datetime(2026, 12, 1).date(), calories=999))
