@@ -5,6 +5,8 @@ import GoalsDashboard from "./GoalsDashboard";
 import FoodLog from "./FoodLog";
 import { addUpMeals } from "../utils/nutrition";
 import SignUp from "./SignUp";
+import ForgotPassword from "./ForgotPassword";
+import ResetPassword from "./ResetPassword";
 import AccountSettings from "./AccountSettings";
 import { loginUser, logoutUser } from "../api/auth";
 import { getLocalUserId } from "../utils/userId";
@@ -91,6 +93,8 @@ function Login({ onLogin, onCreateAccount }) {
             autoComplete="current-password"
             required
           />
+
+          <ForgotPassword disabled={loading} />
 
           {error && (
             <p
@@ -196,7 +200,7 @@ function Home({ user, onLogout }) {
   );
 }
 
-export default function NutriGatorApp() {
+function MainApp() {
   const [user, setUser] = useState(null);
   const [screen, setScreen] = useState("login");
 
@@ -234,4 +238,11 @@ export default function NutriGatorApp() {
       onCreateAccount={() => setScreen("signup")}
     />
   );
+}
+
+export default function NutriGatorApp() {
+  const params = new URLSearchParams(window.location.search);
+  const reset = window.location.pathname.replace(/\/$/, "").endsWith("/reset-password")
+    || params.get("screen") === "reset-password";
+  return reset ? <ResetPassword /> : <MainApp />;
 }

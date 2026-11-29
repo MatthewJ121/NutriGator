@@ -10,6 +10,10 @@ Endpoints:
     POST /logout - Terminate a user's session.
     DELETE /delete - Remove a user profile and account.
 """
+import os
+from urllib.parse import quote, urlencode, urlparse, parse_qs
+
+import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.exc import OperationalError
@@ -206,13 +210,49 @@ async def forgot_password(body: ForgotPasswordRequest, request: Request, respons
         await auth_request(
             "POST",
             "request-password-reset",
-            payload={"email": str(body.email)},
+            payload={"email": str(body.email), "redirectTo": password_reset_callback()},
         )
     except HTTPException as exc:
         if 400 <= exc.status_code < 500:
             return None
         raise
     return None
+
+
+def password_reset_callback():
+    """Configured app destination; the client never chooses a redirect host."""
+    return os.getenv("FRONTEND_RESET_URL") or (
+        os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").rstrip("/")
+        + "/?screen=reset-password"
+    )
+
+
+@password_router.get("/reset/validate")
+async def validate_reset_token(token: str, response: Response):
+    """Validate through Better Auth's non-consuming reset-link callback."""
+    response.headers["Cache-Control"] = "no-store"
+    if not token or len(token) > 512:
+        raise HTTPException(400, "Invalid or expired reset link")
+    if not database.BASE_AUTH_URL:
+        raise HTTPException(503, "Authentication service is not configured")
+    callback = password_reset_callback()
+    url = (database.BASE_AUTH_URL.rstrip("/") + "/reset-password/" + quote(token, safe="")
+           + "?" + urlencode({"callbackURL": callback}))
+    try:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
+            upstream = await client.get(url)
+    except httpx.RequestError as exc:
+        raise HTTPException(502, "Authentication service is unavailable") from exc
+    if upstream.status_code >= 500:
+        raise HTTPException(502, "Authentication service is unavailable")
+    location = urlparse(upstream.headers.get("location", ""))
+    expected = urlparse(callback)
+    query = parse_qs(location.query)
+    if (upstream.status_code not in (302, 303, 307, 308)
+            or (location.scheme, location.netloc, location.path) != (expected.scheme, expected.netloc, expected.path)
+            or query.get("error") or query.get("token") != [token]):
+        raise HTTPException(400, "Invalid or expired reset link")
+    return {"valid": True}
 
 
 @password_router.post("/reset")
