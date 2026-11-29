@@ -221,7 +221,7 @@ def test_forgot_password_requests_reset_link(monkeypatch):
     assert captured == {
         "method": "POST",
         "route": "request-password-reset",
-        "payload": {"email": "user@example.com"},
+        "payload": {"email": "user@example.com", "redirectTo": profiles.password_reset_callback()},
     }
 
 
