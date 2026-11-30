@@ -48,6 +48,8 @@ class PasswordUpdateRequest(BaseModel):
     new: str = Field(min_length=7, max_length=128)
 
 
+'''Premium Endpoints'''
+
 @premium_router.get("/premium")
 def get_premium(user_id: UserId, db: DB):
     """Get the premium status of the currently logged-in user.
@@ -108,22 +110,6 @@ def update_premium(body: PremiumRequest, user_id: UserId, db: DB):
         raise HTTPException(500, "Unable to update premium status") from exc
 
 
-def PasswordReqValidation(password: str):
-    """Validate password requirements."""
-    if len(password) < 7:
-        raise HTTPException(422, "Password must be at least 7 characters long")
-    if len(password) > 128:
-        raise HTTPException(422, "Password must be at most 128 characters long")
-    if any(c.isspace() for c in password):
-        raise HTTPException(422, "Password must not contain whitespace")
-    if not any(c.isupper() for c in password):
-        raise HTTPException(422, "Password must contain at least one uppercase letter")
-    if not any(c.islower() for c in password):
-        raise HTTPException(422, "Password must contain at least one lowercase letter")
-    if not any(c.isdigit() for c in password):
-        raise HTTPException(422, "Password must contain at least one digit")
-    if not any(not c.isalnum() and not c.isspace() for c in password):
-        raise HTTPException(422, "Password must contain at least one special character")
 
 '''Authenticaation Endpoints'''
 
@@ -313,6 +299,32 @@ async def delete_account(body: DeleteAccountRequest, request: Request,
 
 
 '''Password Endpoints'''
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1)
+    newPassword: str = Field(min_length=7, max_length=128)
+
+
+def PasswordReqValidation(password: str):
+    """Validate password requirements."""
+    if len(password) < 7:
+        raise HTTPException(422, "Password must be at least 7 characters long")
+    if len(password) > 128:
+        raise HTTPException(422, "Password must be at most 128 characters long")
+    if any(c.isspace() for c in password):
+        raise HTTPException(422, "Password must not contain whitespace")
+    if not any(c.isupper() for c in password):
+        raise HTTPException(422, "Password must contain at least one uppercase letter")
+    if not any(c.islower() for c in password):
+        raise HTTPException(422, "Password must contain at least one lowercase letter")
+    if not any(c.isdigit() for c in password):
+        raise HTTPException(422, "Password must contain at least one digit")
+    if not any(not c.isalnum() and not c.isspace() for c in password):
+        raise HTTPException(422, "Password must contain at least one special character")
+
 
 @password_router.post("/forgot")
 async def forgot_password(body: ForgotPasswordRequest, request: Request, response: Response):
