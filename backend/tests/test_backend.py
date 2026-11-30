@@ -171,13 +171,13 @@ def test_registration_saves_profile_without_password(api_client, monkeypatch):
 
     async def fake_auth(method, route, *, payload=None, cookies=None):
         assert method == "POST" and route == "sign-up/email"
-        assert payload["password"] == "new-test-password"
+        assert payload["password"] == "New-test-password1!"
         return Mock(headers=httpx.Headers()), {"user": {"id": "new-auth-user"}}
 
     monkeypatch.setattr(profiles, "auth_request", fake_auth)
     response = client.post("/api/profiles/auth/register", json={
         "name": "Taylor Gator", "email": "taylor@example.com",
-        "password": "new-test-password",
+        "password": "New-test-password1!",
     })
     assert response.status_code == 201, response.text
     with sessions() as db:

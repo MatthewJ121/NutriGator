@@ -52,6 +52,23 @@ class ResetPasswordRequest(BaseModel):
     newPassword: str = Field(min_length=7, max_length=128)
 
 
+def PasswordReqValidation(password: str):
+    """Validate password requirements."""
+    if len(password) < 7:
+        raise HTTPException(422, "Password must be at least 7 characters long")
+    if len(password) > 128:
+        raise HTTPException(422, "Password must be at most 128 characters long")
+    if any(c.isspace() for c in password):
+        raise HTTPException(422, "Password must not contain whitespace")
+    if not any(c.isupper() for c in password):
+        raise HTTPException(422, "Password must contain at least one uppercase letter")
+    if not any(c.islower() for c in password):
+        raise HTTPException(422, "Password must contain at least one lowercase letter")
+    if not any(c.isdigit() for c in password):
+        raise HTTPException(422, "Password must contain at least one digit")
+    if not any(not c.isalnum() and not c.isspace() for c in password):
+        raise HTTPException(422, "Password must contain at least one special character")
+
 '''Authenticaation Endpoints'''
 
 @auth_router.post("/register", status_code=201)
@@ -77,6 +94,8 @@ async def register(body: RegisterRequest, response: Response, request: Request, 
     name = body.name.strip()
     if not name:
         raise HTTPException(422, "Name cannot be blank")
+
+    PasswordReqValidation(body.password)
 
     # Better Auth creates the account and handles the password.
     upstream, data = await auth_request("POST", "sign-up/email", payload={
@@ -271,6 +290,8 @@ async def reset_password(body: ResetPasswordRequest, request: Request, response:
         HTTPException(422): The new password does not meet password requirements.  
         HTTPException(502): The authentication service is unavailable or returns invalid data.
 """
+    PasswordReqValidation(body.newPassword)
+
     await auth_request(
         "POST",
         "reset-password",
