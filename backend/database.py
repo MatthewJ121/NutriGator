@@ -11,7 +11,7 @@ load_dotenv(dir / ".env.backend")
 DATABASE_URL = os.getenv("DATABASE_URL")
 BASE_AUTH_URL = os.getenv("BASE_AUTH_URL")
 
-engine = create_engine(DATABASE_URL, echo=True)
+engine = create_engine(DATABASE_URL, echo=True, pool_pre_ping=True)
 
 # Establish SQLAlchemy representations of database tables
 class Base(DeclarativeBase):
