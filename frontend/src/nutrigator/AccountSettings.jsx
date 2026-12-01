@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import "./AccountSettings.css";
 import ChangePassword from "./ChangePassword";
 import PremiumSettings from "./PremiumSettings";
+import DeleteAccount from "./DeleteAccount";
 
 export default function AccountSettings({ onBack, onSessionEnded }) {
   const heading = useRef(null);
@@ -29,7 +30,7 @@ export default function AccountSettings({ onBack, onSessionEnded }) {
       <section id="account-delete" className="account-setting" aria-labelledby="account-delete-title">
         <h2 id="account-delete-title">Delete account</h2>
         <p>Manage deletion of your account.</p>
-        <p className="account-unavailable">Account deletion is not available yet.</p>
+        <DeleteAccount onSessionEnded={onSessionEnded} />
       </section>
       </div>
     </section>

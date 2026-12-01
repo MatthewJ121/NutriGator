@@ -22,3 +22,10 @@ export function updatePremium(state) {
     body: JSON.stringify({ state }),
   });
 }
+
+export function deleteAccount(password) {
+  return request("/api/profiles/auth/delete", {
+    method: "DELETE",
+    body: JSON.stringify({ password }),
+  });
+}

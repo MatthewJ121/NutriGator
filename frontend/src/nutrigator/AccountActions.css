@@ -119,3 +119,18 @@
   font-size: 14px;
   line-height: 1.6;
 }
+
+.account-danger {
+  background: #b42318;
+  border-color: #b42318;
+  color: white;
+}
+
+.account-danger:hover {
+  background: #912018;
+}
+
+.account-setting .account-modal .account-warning {
+  color: #b42318;
+  font-weight: 800;
+}
