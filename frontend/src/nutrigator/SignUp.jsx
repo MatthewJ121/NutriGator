@@ -1,6 +1,8 @@
 import { useState } from "react";
 import logo from "../assets/nutrigator-logo.png";
 import { signUp } from "../api/account";
+import { passwordWarnings } from "../utils/password";
+import "./SignUp.css";
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -12,6 +14,7 @@ export default function SignUp({ onBackToLogin }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState(false);
+  const warnings = passwordWarnings(password);
 
   const handleSignUp = async (event) => {
     event.preventDefault();
@@ -27,8 +30,8 @@ export default function SignUp({ onBackToLogin }) {
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (warnings.length > 0) {
+      setError("Password does not meet the requirements.");
       return;
     }
 
@@ -86,7 +89,7 @@ export default function SignUp({ onBackToLogin }) {
           </div>
         ) : (
           <form
-            className="login-card"
+            className="login-card signup-form"
             onSubmit={handleSignUp}
             noValidate
           >
@@ -117,11 +120,19 @@ export default function SignUp({ onBackToLogin }) {
             <input
               id="signup-password"
               type="password"
-              placeholder="At least 8 characters"
+              placeholder="At least 7 characters"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password"
+              aria-describedby="signup-password-requirements"
+              className={warnings.length === 0 ? "password-valid" : ""}
             />
+
+            <div id="signup-password-requirements" aria-live="polite">
+              {warnings.map((warning) => (
+                <p className="password-warning" key={warning}>{warning}</p>
+              ))}
+            </div>
 
             <label htmlFor="signup-confirm">Confirm Password</label>
             <input
@@ -147,7 +158,7 @@ export default function SignUp({ onBackToLogin }) {
             <button
               type="submit"
               className="form-button"
-              disabled={loading}
+              disabled={loading || warnings.length > 0}
             >
               {loading ? "Creating Account..." : "Create Account"}
             </button>
