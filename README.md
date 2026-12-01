@@ -1,147 +1,172 @@
 # NutriGator
 
-NutriGator is a full-stack nutrition tracking app built to help users set daily nutrition goals, log meals, and monitor progress toward their targets. The project combines a FastAPI backend with a React + Vite frontend so users can create accounts, manage goals, and quickly review how much of each nutrient they have consumed for the day. Premium users have access to AI recommendations based on their individual logs.
+NutriGator is a full-stack nutrition tracker built with FastAPI and React. It provides account management, dated nutrition goals, meal logging, USDA FoodData Central search, daily progress summaries, and optional premium AI recommendations.
 
-# Purpose
+## Features
 
-NutriGator is being developed as part of a course project. Some local development features are only readily accessible to colloborators in the course, and require the creation of your own database following the schema in /backend/database.py.
-
-## Overview
-
-The application currently supports:
-
-- User registration and login
-- Daily nutrition goal tracking for calories and key nutrients
-- Meal logging with custom food entries and nutrient values
-- Daily progress summaries comparing consumed totals against goals
+- Register, sign in, sign out, reset passwords, update passwords, and delete accounts
+- Set daily targets for calories, protein, carbohydrates, cholesterol, trans fats, saturated fats, and total fats
+- Search foods through USDA FoodData Central or enter custom nutrition values
+- Log meals by meal type and local date/time, then edit or delete entries
+- Review nutrient totals and progress for the selected day
+- Browse meal history and manage premium account status
+- Generate Gemini-based recommendations and chat for premium accounts
 
 ## Tech Stack
 
-- Backend: Python, FastAPI, SQLAlchemy, PostgreSQL/Neon
-- Frontend: React, Vite, JavaScript
-- Authentication: Better Auth via Neon Auth
-- Testing: pytest for backend API coverage
+- **Frontend:** React 19, React Router, Vite, JavaScript
+- **Backend:** Python, FastAPI, SQLAlchemy
+- **Database:** PostgreSQL through Neon
+- **Authentication:** Neon Auth / Better Auth
+- **AI:** Google Gemini
+- **Testing:** pytest, Node test runner, and Playwright
 
-## Project Structure
+## Repository Layout
 
 ```text
-NutriGator/
-├── backend/
-│   ├── migrations/
-│   ├── routers/
-│   ├── tests/
-│   ├── backend.env.example
-│   ├── database.py
-│   ├── main.py
-│   ├── requirements.txt
-│   └── setup_neon.py
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js
-│   └── README.md
-├── README.md
-└── .gitignore
+backend/
+  migrations/       SQL migrations
+  routers/          FastAPI route modules
+  tests/            pytest coverage
+  database.py       SQLAlchemy models and environment loading
+  main.py           FastAPI application
+  setup_neon.py     Database setup helper
+frontend/
+  src/api/          API client modules
+  src/nutrigator/   Application screens and components
+  src/utils/        Shared frontend utilities
+  src/hooks/        React hooks
+  e2e/              Playwright tests
 ```
 
-## Core Features
+## Prerequisites
 
-### Nutrition goals
-Users can create and update nutrition goals for a specific date, including targets for:
-
-- Calories
-- Protein
-- Carbs
-- Cholesterol
-- Trans fats
-- Saturated fats
-- Total fats
-
-### Meal tracking
-Meals are stored with:
-
-- Food name
-- Consumed timestamp
-- Nutrient totals for the meal
-
-### Progress reporting
-The backend calculates daily totals and compares them against the most recent valid goal for the user. The frontend can display whether each nutrient is below, at, or above target.
-
-### Account flow
-Authentication requests are routed through Better Auth, and the backend creates a local profile record in the database for each authenticated user.
-
-## Local Development Setup
-
-### Prerequisites
-
-- Python 3.11+
-- Node.js 18+
+- Python 3.11 or newer
+- Node.js 22 or newer
 - npm
-- A PostgreSQL-compatible database or Neon project
-Note that a private database is used for the purposes of the course this project is intended for.
+- A PostgreSQL database, preferably Neon
+- A compatible Neon Auth / Better Auth service
+- A Gemini API key for AI recommendations
+- An optional USDA FoodData Central API key
 
-### 1) Set up the Python backend
+## Backend Setup
 
-```bash
+From the repository root:
+
+```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+```
+
+Create `backend/.env.backend` with the required configuration:
+
+```dotenv
+DATABASE_URL=postgresql://...
+BASE_AUTH_URL=https://.../auth
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+FRONTEND_ORIGIN=http://localhost:5173
+
+# Optional
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-3.5-flash-lite
+AUTH_COOKIE_SAMESITE=lax
+```
+
+Initialize the database, then start the API:
+
+```powershell
 python setup_neon.py
 uvicorn main:app --reload
 ```
 
-The API will run at:
+The API is available at `http://localhost:8000`; interactive documentation is available at `http://localhost:8000/docs`.
 
-- http://localhost:8000
-- Swagger docs: http://localhost:8000/docs
+## Frontend Setup
 
-### 2) Set up the frontend
+In a separate terminal:
 
-Open a new terminal and run:
-
-```bash
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-The frontend is served by Vite at:
+The frontend is served by Vite at `http://localhost:5173`.
 
-- http://localhost:5173
+Set `VITE_API_URL` in `frontend/.env` when the backend is not running on `http://localhost:8000`:
 
-## Useful API Endpoints
+```dotenv
+VITE_API_URL=http://localhost:8000
+VITE_FDC_API_KEY=your_food_data_central_key
+```
 
-The backend currently exposes endpoints for auth, goals, meals, and progress, including:
+`VITE_FDC_API_KEY` is optional and defaults to the FoodData Central demo key.
 
-- `POST /auth/register`
-- `POST /auth/login`
-- `POST /auth/logout`
+## Main API Routes
+
+- `POST /api/profiles/auth/register`
+- `POST /api/profiles/auth/login`
+- `POST /api/profiles/auth/logout`
+- `DELETE /api/profiles/delete`
+- `POST /api/profiles/password/forgot`
+- `POST /api/profiles/password/reset`
+- `POST /api/profiles/password/update`
 - `POST /api/goals`
 - `PUT /api/goals`
 - `GET /api/goals`
-- `POST /meals`
-- `GET /meals/today`
-- `GET /progress/today`
+- `DELETE /api/goals/{effective_date}`
+- `POST /api/meals`
+- `GET /api/meals/history`
+- `GET /api/meals/{day}`
+- `DELETE /api/meals/{meal_id}`
+- `GET /api/progress/{day}`
+- `GET /api/recommend`
+- `POST /api/chat`
+- `GET /health`
+
+Compatibility routes such as `POST /meals`, `GET /meals/today`, and `GET /progress/today` remain available.
 
 ## Testing
 
-Backend tests are included in `backend/tests` and use FastAPI's test client with an in-memory SQLite database for isolated validation.
+Backend tests use FastAPI's test client and isolated SQLite databases:
 
-```bash
+```powershell
 cd backend
-pytest
+python -m pytest
 ```
 
-Frontend validation can be checked with:
+Frontend unit tests and production build:
 
-```bash
+```powershell
 cd frontend
+npm test
 npm run build
+npm run lint
 ```
+
+Playwright end-to-end tests:
+
+```powershell
+cd frontend
+npx playwright install chrome
+npm run test:e2e
+```
+
+## Deployment
+
+The included GitHub Actions workflows test the application and deploy the frontend to GitHub Pages. Configure these repository variables/secrets:
+
+- `VITE_API_URL`: deployed HTTPS backend URL
+- `DATABASE_URL`: production PostgreSQL connection string
+- `BASE_AUTH_URL`: production Neon Auth endpoint
+- `CORS_ALLOWED_ORIGINS`: comma-separated allowed frontend origins
+- `GEMINI_API_KEY`: Gemini API key
+- `VITE_FDC_API_KEY`: optional frontend FoodData Central key
+
+Keep all secrets in deployment environment settings rather than in source files.
 
 ## License
 
-This project is currently intended for local development and coursework use unless a project-specific license is added later.
+No project-specific license has been added. The repository is currently intended for course and local-development use.
