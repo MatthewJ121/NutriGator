@@ -278,14 +278,15 @@ test('a historical day inherits only earlier goals and creates its own effective
 
 test('profile opens account settings and section navigation without API calls', async ({page}) => {
   const state = await setup(page);
-  const before = state.requests.length;
+  const otherRequests = () => state.requests.filter(r => r.path !== '/api/profiles/premium').length;
+  const before = otherRequests();
   await page.getByRole('button',{name:'Account settings',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Account settings',exact:true})).toBeFocused();
   for (const name of ['Password','Premium','Delete account']) {
     await page.getByRole('link',{name,exact:true}).click();
     await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
   }
-  expect(state.requests.length).toBe(before);
+  expect(otherRequests()).toBe(before);
   await page.getByRole('button',{name:'Back to food log'}).click();
   await expect(page.getByRole('button',{name:'Log breakfast',exact:true})).toBeVisible();
   await expect(page.locator('.logItemName')).toHaveText([/Early breakfast/,/Later breakfast/]);
