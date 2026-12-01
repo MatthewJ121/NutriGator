@@ -15,3 +15,10 @@ export function updatePassword(currentPassword, newPassword) {
     }),
   });
 }
+
+export function updatePremium(state) {
+  return request("/api/profiles/premium", {
+    method: "PUT",
+    body: JSON.stringify({ state }),
+  });
+}
