@@ -171,7 +171,7 @@ function Home({ user, onLogout, onSessionEnded }) {
       </header>
 
       <main className="nutrigator-content">
-        {showSettings && <AccountSettings onBack={() => setShowSettings(false)} />}
+        {showSettings && <AccountSettings onBack={() => setShowSettings(false)} onSessionEnded={onSessionEnded} />}
         {!showSettings && (
           <RecommendationChat
             userId={user.userId}
