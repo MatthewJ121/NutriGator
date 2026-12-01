@@ -1,0 +1,136 @@
+.account-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 2px solid #1b3554;
+  border-radius: 8px;
+  background: white;
+  color: #1b3554;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.account-action:hover {
+  background: #f6fbff;
+}
+
+.account-primary {
+  background: #2b67aa;
+  border-color: #2b67aa;
+  color: white;
+}
+
+.account-primary:hover {
+  background: #23578f;
+}
+
+.account-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.account-action:focus-visible,
+.account-field input:focus-visible {
+  outline: 3px solid #ed9b32;
+  outline-offset: 2px;
+}
+
+.account-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 360px;
+  margin-top: 10px;
+}
+
+.account-field label {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.account-field input {
+  padding: 10px;
+  border: 1px solid #697c92;
+  border-radius: 8px;
+  font: inherit;
+  color: #1b3554;
+}
+
+.account-field input.password-valid {
+  border-color: #16803c;
+  box-shadow: 0 0 0 2px #16803c33;
+}
+
+.account-setting .account-error {
+  margin: 4px 0;
+  color: #b42318;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account-setting .account-success {
+  margin: 4px 0 10px;
+  color: #16703c;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.account-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.account-modal {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px;
+  border: 2px solid #111;
+  border-radius: 14px;
+  background: white;
+  color: #1b3554;
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+}
+
+.account-setting .account-modal h3 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.account-setting .account-modal p {
+  margin: 6px 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.account-danger {
+  background: #b42318;
+  border-color: #b42318;
+  color: white;
+}
+
+.account-danger:hover {
+  background: #912018;
+}
+
+.account-setting .account-modal .account-warning {
+  color: #b42318;
+  font-weight: 800;
+}

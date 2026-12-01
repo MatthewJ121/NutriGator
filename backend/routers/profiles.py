@@ -10,9 +10,13 @@ Endpoints:
     POST /logout - Terminate a user's session.
     DELETE /delete - Remove a user profile and account.
 """
+import os
+from urllib.parse import quote, urlencode, urlparse, parse_qs
+
+import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from starlette.responses import JSONResponse
 
 import database
@@ -20,6 +24,11 @@ from routers.auth_helpers import DB, UserId, auth_request, copy_session_cookie, 
 
 auth_router = APIRouter(prefix="/api/profiles/auth", tags=["Authentication"])
 password_router = APIRouter(prefix="/api/profiles/password", tags=["Password Management"])
+premium_router = APIRouter(prefix="/api/profiles", tags=["Premium Management"])
+
+
+class PremiumRequest(BaseModel):
+    state: bool = Field(strict=True)
 
 
 class RegisterRequest(BaseModel):
@@ -39,13 +48,67 @@ class PasswordUpdateRequest(BaseModel):
     new: str = Field(min_length=7, max_length=128)
 
 
-class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+'''Premium Endpoints'''
+
+@premium_router.get("/premium")
+def get_premium(user_id: UserId, db: DB):
+    """Get the premium status of the currently logged-in user.
+
+    Returns:
+        dict: Current premium status under the status field.
+
+    Raises:
+        HTTPException(401): Invalid session.
+        HTTPException(403): Account is inactive.
+        HTTPException(404): Profile does not exist.
+        HTTPException(500): Database read failed.
+    """
+    try:
+        profile = db.get(database.Profiles, user_id)
+        if profile is None:
+            raise HTTPException(404, "User profile not found")
+        if not profile.is_active:
+            raise HTTPException(403, "This account is not active")
+        return {"status": profile.is_premium}
+    except SQLAlchemyError as exc:
+        raise HTTPException(500, "Unable to read premium status") from exc
 
 
-class ResetPasswordRequest(BaseModel):
-    token: str = Field(min_length=1)
-    newPassword: str = Field(min_length=7, max_length=128)
+@premium_router.put("/premium")
+def update_premium(body: PremiumRequest, user_id: UserId, db: DB):
+    """Enable or disable premium for the current user's active profile.
+
+    Args:
+        body: The premium state the user wants.
+
+    Returns:
+        dict: Confirmation after a change, or 204 if already set.
+
+    Raises:
+        HTTPException(401): Invalid session.
+        HTTPException(403): Account is inactive.
+        HTTPException(404): Profile does not exist.
+        HTTPException(422): The state must be a boolean.
+        HTTPException(500): Database operation failed.
+    """
+    try:
+        profile = db.get(database.Profiles, user_id)
+        if profile is None:
+            raise HTTPException(404, "User profile not found")
+        if not profile.is_active:
+            raise HTTPException(403, "This account is not active")
+
+        # If nothing changed, don't write to the database.
+        if profile.is_premium == body.state:
+            return Response(status_code=204)
+
+        profile.is_premium = body.state
+        db.commit()
+        return {"message": "Premium status updated", "status": profile.is_premium}
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(500, "Unable to update premium status") from exc
+
 
 
 '''Authenticaation Endpoints'''
@@ -73,6 +136,8 @@ async def register(body: RegisterRequest, response: Response, request: Request, 
     name = body.name.strip()
     if not name:
         raise HTTPException(422, "Name cannot be blank")
+
+    PasswordReqValidation(body.password)
 
     # Better Auth creates the account and handles the password.
     upstream, data = await auth_request("POST", "sign-up/email", payload={
@@ -166,25 +231,100 @@ async def logout(request: Request, response: Response):
     return {"message": "Logged out"}
 
 
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(min_length=1)
+
+
 @auth_router.delete("/delete")
-async def delete_account(password: str, request: Request, response: Response, db: DB):
+async def delete_account(body: DeleteAccountRequest, request: Request,
+                         response: Response, user_id: UserId, db: DB):
+    """Deactivate the signed-in user's profile after checking their password.
+
+    Args:
+        body: Password used to confirm the account belongs to this user.
+        request: Current session cookies sent to Better Auth.
+        response: Clears local session cookies after deactivation.
+        user_id: User ID from the authenticated session.
+        db: Database session for the profile update.
+
+    Returns:
+        dict: Confirmation that the account was deactivated.
+
+    Raises:
+        HTTPException(401): Session is missing or expired.
+        HTTPException(403): Password is incorrect or account is inactive.
+        HTTPException(500): Database update failed.
     """
-    Deactivate a user's profile. 
+    profile = db.get(database.Profiles, user_id)
+    if profile is None:
+        raise HTTPException(401, "Invalid user session")
+    if not profile.is_active:
+        raise HTTPException(403, "This account is not active")
 
-    Parameters:  
-        password (str): Password of the user to authenticate deactivation.
+    cookies = upstream_cookies(request.cookies)
+    if not cookies:
+        raise HTTPException(401, "Please log in first")
 
-    Returns:  
-        dict: Confirmation message.
+    # Check the password with Better Auth. We never store or compare it locally.
+    try:
+        _, verification = await auth_request(
+            "POST", "verify-password",
+            payload={"password": body.password}, cookies=cookies,
+        )
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            raise HTTPException(403, "Incorrect password") from exc
+        raise
 
-    Raises:  
-        HTTPException(401): Invalid session or user.  
-        HTTPException(403): Incorrect password.  
-        HTTPException(500): The database operation failed.
-"""
-    raise HTTPException(501) # implemented in #10
+    if isinstance(verification, dict) and any(
+        verification.get(key) is False for key in ("status", "success", "valid")
+    ):
+        raise HTTPException(403, "Incorrect password")
+
+    # Keep the profile and its meal history for possible account recovery.
+    try:
+        profile.is_active = False
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(500, "Unable to deactivate account") from exc
+
+    # Deactivation still succeeds if Better Auth is temporarily unable to sign out.
+    try:
+        await auth_request("POST", "sign-out", payload={}, cookies=cookies)
+    except HTTPException:
+        pass
+    clear_session_cookies(request, response)
+    return {"message": "Account deactivated"}
+
 
 '''Password Endpoints'''
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1)
+    newPassword: str = Field(min_length=7, max_length=128)
+
+
+def PasswordReqValidation(password: str):
+    """Validate password requirements."""
+    if len(password) < 7:
+        raise HTTPException(422, "Password must be at least 7 characters long")
+    if len(password) > 128:
+        raise HTTPException(422, "Password must be at most 128 characters long")
+    if any(c.isspace() for c in password):
+        raise HTTPException(422, "Password must not contain whitespace")
+    if not any(c.isupper() for c in password):
+        raise HTTPException(422, "Password must contain at least one uppercase letter")
+    if not any(c.islower() for c in password):
+        raise HTTPException(422, "Password must contain at least one lowercase letter")
+    if not any(c.isdigit() for c in password):
+        raise HTTPException(422, "Password must contain at least one digit")
+    if not any(not c.isalnum() and not c.isspace() for c in password):
+        raise HTTPException(422, "Password must contain at least one special character")
+
 
 @password_router.post("/forgot")
 async def forgot_password(body: ForgotPasswordRequest, request: Request, response: Response):
@@ -206,13 +346,49 @@ async def forgot_password(body: ForgotPasswordRequest, request: Request, respons
         await auth_request(
             "POST",
             "request-password-reset",
-            payload={"email": str(body.email)},
+            payload={"email": str(body.email), "redirectTo": password_reset_callback()},
         )
     except HTTPException as exc:
         if 400 <= exc.status_code < 500:
             return None
         raise
     return None
+
+
+def password_reset_callback():
+    """Configured app destination; the client never chooses a redirect host."""
+    return os.getenv("FRONTEND_RESET_URL") or (
+        os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").rstrip("/")
+        + "/?screen=reset-password"
+    )
+
+
+@password_router.get("/reset/validate")
+async def validate_reset_token(token: str, response: Response):
+    """Validate through Better Auth's non-consuming reset-link callback."""
+    response.headers["Cache-Control"] = "no-store"
+    if not token or len(token) > 512:
+        raise HTTPException(400, "Invalid or expired reset link")
+    if not database.BASE_AUTH_URL:
+        raise HTTPException(503, "Authentication service is not configured")
+    callback = password_reset_callback()
+    url = (database.BASE_AUTH_URL.rstrip("/") + "/reset-password/" + quote(token, safe="")
+           + "?" + urlencode({"callbackURL": callback}))
+    try:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
+            upstream = await client.get(url)
+    except httpx.RequestError as exc:
+        raise HTTPException(502, "Authentication service is unavailable") from exc
+    if upstream.status_code >= 500:
+        raise HTTPException(502, "Authentication service is unavailable")
+    location = urlparse(upstream.headers.get("location", ""))
+    expected = urlparse(callback)
+    query = parse_qs(location.query)
+    if (upstream.status_code not in (302, 303, 307, 308)
+            or (location.scheme, location.netloc, location.path) != (expected.scheme, expected.netloc, expected.path)
+            or query.get("error") or query.get("token") != [token]):
+        raise HTTPException(400, "Invalid or expired reset link")
+    return {"valid": True}
 
 
 @password_router.post("/reset")
@@ -231,6 +407,8 @@ async def reset_password(body: ResetPasswordRequest, request: Request, response:
         HTTPException(422): The new password does not meet password requirements.  
         HTTPException(502): The authentication service is unavailable or returns invalid data.
 """
+    PasswordReqValidation(body.newPassword)
+
     await auth_request(
         "POST",
         "reset-password",

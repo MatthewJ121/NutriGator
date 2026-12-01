@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import "../App.css";
 import logo from "../assets/nutrigator-logo.png";
 import GoalsDashboard from "./GoalsDashboard";
 import FoodLog from "./FoodLog";
 import { addUpMeals } from "../utils/nutrition";
 import SignUp from "./SignUp";
+import ForgotPassword from "./ForgotPassword";
+import ResetPassword from "./ResetPassword";
 import AccountSettings from "./AccountSettings";
+import RecommendationChat from "./RecommendationChat";
 import { loginUser, logoutUser } from "../api/auth";
 import { getLocalUserId } from "../utils/userId";
 
@@ -92,6 +95,8 @@ function Login({ onLogin, onCreateAccount }) {
             required
           />
 
+          <ForgotPassword disabled={loading} />
+
           {error && (
             <p
               role="alert"
@@ -124,7 +129,7 @@ function Login({ onLogin, onCreateAccount }) {
   );
 }
 
-function Home({ user, onLogout }) {
+function Home({ user, onLogout, onSessionEnded }) {
   const [showSettings, setShowSettings] = useState(false);
 
   return (
@@ -166,7 +171,13 @@ function Home({ user, onLogout }) {
       </header>
 
       <main className="nutrigator-content">
-        {showSettings && <AccountSettings onBack={() => setShowSettings(false)} />}
+        {showSettings && <AccountSettings onBack={() => setShowSettings(false)} onSessionEnded={onSessionEnded} />}
+        {!showSettings && (
+          <RecommendationChat
+            userId={user.userId}
+            onUnauthorized={onSessionEnded}
+          />
+        )}
         <div hidden={showSettings}>
         <FoodLog
           userId={user.userId}
@@ -196,9 +207,14 @@ function Home({ user, onLogout }) {
   );
 }
 
-export default function NutriGatorApp() {
+function MainApp() {
   const [user, setUser] = useState(null);
   const [screen, setScreen] = useState("login");
+
+  const handleSessionEnded = useCallback(() => {
+    setUser(null);
+    setScreen("login");
+  }, []);
 
   const handleLogout = async () => {
     setUser(null);
@@ -220,6 +236,7 @@ export default function NutriGatorApp() {
       <Home
         user={user}
         onLogout={handleLogout}
+        onSessionEnded={handleSessionEnded}
       />
     );
   }
@@ -234,4 +251,11 @@ export default function NutriGatorApp() {
       onCreateAccount={() => setScreen("signup")}
     />
   );
+}
+
+export default function NutriGatorApp() {
+  const params = new URLSearchParams(window.location.search);
+  const reset = window.location.pathname.replace(/\/$/, "").endsWith("/reset-password")
+    || params.get("screen") === "reset-password";
+  return reset ? <ResetPassword /> : <MainApp />;
 }

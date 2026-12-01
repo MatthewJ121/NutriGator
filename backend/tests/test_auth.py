@@ -29,6 +29,66 @@ def allow_password_update(monkeypatch):
     monkeypatch.setattr(profiles, "require_active_profile", lambda user_id, db: None)
 
 
+def test_password_validation_rejects_too_short_password():
+    with pytest.raises(HTTPException) as exc_info:
+        profiles.PasswordReqValidation("Ab1!")
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == "Password must be at least 7 characters long"
+
+
+def test_password_validation_rejects_too_long_password():
+    with pytest.raises(HTTPException) as exc_info:
+        profiles.PasswordReqValidation("A" * 129)
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == "Password must be at most 128 characters long"
+
+
+def test_password_validation_rejects_whitespace():
+    with pytest.raises(HTTPException) as exc_info:
+        profiles.PasswordReqValidation("Abcde1 !")
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == "Password must not contain whitespace"
+
+
+def test_password_validation_requires_uppercase_letter():
+    with pytest.raises(HTTPException) as exc_info:
+        profiles.PasswordReqValidation("abcde1!")
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == "Password must contain at least one uppercase letter"
+
+
+def test_password_validation_requires_lowercase_letter():
+    with pytest.raises(HTTPException) as exc_info:
+        profiles.PasswordReqValidation("ABCDE1!")
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == "Password must contain at least one lowercase letter"
+
+
+def test_password_validation_requires_digit():
+    with pytest.raises(HTTPException) as exc_info:
+        profiles.PasswordReqValidation("Abcdef!")
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == "Password must contain at least one digit"
+
+
+def test_password_validation_requires_special_character():
+    with pytest.raises(HTTPException) as exc_info:
+        profiles.PasswordReqValidation("Abcde12")
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == "Password must contain at least one special character"
+
+
+def test_password_validation_accepts_password_meeting_all_requirements():
+    profiles.PasswordReqValidation("Abcde1!")
+
+
 @pytest.mark.parametrize(
     "cookie_name,cookie_value",
     [("better-auth.session_token", "session-value")],
@@ -221,7 +281,7 @@ def test_forgot_password_requests_reset_link(monkeypatch):
     assert captured == {
         "method": "POST",
         "route": "request-password-reset",
-        "payload": {"email": "user@example.com"},
+        "payload": {"email": "user@example.com", "redirectTo": profiles.password_reset_callback()},
     }
 
 
@@ -273,7 +333,7 @@ def test_reset_password_calls_auth_service(monkeypatch):
             "/api/profiles/password/reset",
             json={
                 "token": "valid-reset-token",
-                "newPassword": "new-password",
+                "newPassword": "New-password1!",
             },
         )
 
@@ -284,7 +344,7 @@ def test_reset_password_calls_auth_service(monkeypatch):
         "route": "reset-password",
         "payload": {
             "token": "valid-reset-token",
-            "newPassword": "new-password",
+            "newPassword": "New-password1!",
         },
     }
 
@@ -310,7 +370,7 @@ def test_reset_password_propagates_auth_errors(
             "/api/profiles/password/reset",
             json={
                 "token": "reset-token",
-                "newPassword": "new-password",
+                "newPassword": "New-password1!",
             },
         )
 

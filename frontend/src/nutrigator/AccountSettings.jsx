@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 import "./AccountSettings.css";
+import ChangePassword from "./ChangePassword";
+import PremiumSettings from "./PremiumSettings";
+import DeleteAccount from "./DeleteAccount";
 
-export default function AccountSettings({ onBack }) {
+export default function AccountSettings({ onBack, onSessionEnded }) {
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, []);
 
@@ -18,17 +21,16 @@ export default function AccountSettings({ onBack }) {
       <section id="account-password" className="account-setting" aria-labelledby="account-password-title">
         <h2 id="account-password-title">Password</h2>
         <p>Update your account password.</p>
-        <p className="account-unavailable">Password updates are not available yet.</p>
+        <ChangePassword onSessionEnded={onSessionEnded} />
       </section>
       <section id="account-premium" className="account-setting" aria-labelledby="account-premium-title">
         <h2 id="account-premium-title">Premium</h2>
-        <p>Manage your premium membership.</p>
-        <p className="account-unavailable">Premium settings are not available yet.</p>
+        <PremiumSettings onSessionEnded={onSessionEnded} />
       </section>
       <section id="account-delete" className="account-setting" aria-labelledby="account-delete-title">
         <h2 id="account-delete-title">Delete account</h2>
         <p>Manage deletion of your account.</p>
-        <p className="account-unavailable">Account deletion is not available yet.</p>
+        <DeleteAccount onSessionEnded={onSessionEnded} />
       </section>
       </div>
     </section>
