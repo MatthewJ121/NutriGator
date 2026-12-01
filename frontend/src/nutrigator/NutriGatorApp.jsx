@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import "../App.css";
 import logo from "../assets/nutrigator-logo.png";
 import GoalsDashboard from "./GoalsDashboard";
@@ -8,6 +8,7 @@ import SignUp from "./SignUp";
 import ForgotPassword from "./ForgotPassword";
 import ResetPassword from "./ResetPassword";
 import AccountSettings from "./AccountSettings";
+import RecommendationChat from "./RecommendationChat";
 import { loginUser, logoutUser } from "../api/auth";
 import { getLocalUserId } from "../utils/userId";
 
@@ -128,7 +129,7 @@ function Login({ onLogin, onCreateAccount }) {
   );
 }
 
-function Home({ user, onLogout }) {
+function Home({ user, onLogout, onSessionEnded }) {
   const [showSettings, setShowSettings] = useState(false);
 
   return (
@@ -171,6 +172,12 @@ function Home({ user, onLogout }) {
 
       <main className="nutrigator-content">
         {showSettings && <AccountSettings onBack={() => setShowSettings(false)} />}
+        {!showSettings && (
+          <RecommendationChat
+            userId={user.userId}
+            onUnauthorized={onSessionEnded}
+          />
+        )}
         <div hidden={showSettings}>
         <FoodLog
           userId={user.userId}
@@ -204,6 +211,11 @@ function MainApp() {
   const [user, setUser] = useState(null);
   const [screen, setScreen] = useState("login");
 
+  const handleSessionEnded = useCallback(() => {
+    setUser(null);
+    setScreen("login");
+  }, []);
+
   const handleLogout = async () => {
     setUser(null);
     setScreen("login");
@@ -224,6 +236,7 @@ function MainApp() {
       <Home
         user={user}
         onLogout={handleLogout}
+        onSessionEnded={handleSessionEnded}
       />
     );
   }
