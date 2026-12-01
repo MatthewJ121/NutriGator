@@ -1,0 +1,20 @@
+.signup-form .password-warning {
+  margin: 6px 0;
+  color: #b42318;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.signup-form #signup-password-requirements {
+  margin: -10px 0 20px;
+}
+
+.signup-form input.password-valid {
+  border-color: #16803c;
+  box-shadow: 0 0 0 2px #16803c33;
+}
+
+.signup-form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
