@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import "./AccountSettings.css";
+import ChangePassword from "./ChangePassword";
 
-export default function AccountSettings({ onBack }) {
+export default function AccountSettings({ onBack, onSessionEnded }) {
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, []);
 
@@ -18,7 +19,7 @@ export default function AccountSettings({ onBack }) {
       <section id="account-password" className="account-setting" aria-labelledby="account-password-title">
         <h2 id="account-password-title">Password</h2>
         <p>Update your account password.</p>
-        <p className="account-unavailable">Password updates are not available yet.</p>
+        <ChangePassword onSessionEnded={onSessionEnded} />
       </section>
       <section id="account-premium" className="account-setting" aria-labelledby="account-premium-title">
         <h2 id="account-premium-title">Premium</h2>
